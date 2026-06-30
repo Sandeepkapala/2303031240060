@@ -1,20 +1,50 @@
 import { useState, useEffect } from "react";
-import { fetchNotifications } from "../apis/notifications";
+import { fetchNotifications } from "../api/notifications";
 
 export function useNotifications() {
   const [notifications, setNotifications] = useState([]);
-  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     const load = async () => {
-      const data = await fetchNotifications();
-      setNotifications(data.notifications ?? []);
+      try {
+        const data = await fetchNotifications();
+
+        const priority = {
+          Placement: 3,
+          Result: 2,
+          Event: 1,
+        };
+
+        const sorted = (data.notifications ?? []).sort((a, b) => {
+          const p1 = priority[a.Type] || 0;
+          const p2 = priority[b.Type] || 0;
+
+          if (p1 !== p2) {
+            return p2 - p1;
+          }
+
+          return new Date(b.Timestamp) - new Date(a.Timestamp);
+        });
+
+        setNotifications(sorted.slice(0, 10));
+      } catch (err) {
+        console.error(err);
+        setError(err);
+      } finally {
+        setLoading(false);
+      }
     };
 
     load();
-  }, [notifications]);
+  }, []);
 
-  const totalPages = 0;
-
-  return { notifications, total, totalPages, loading: false, error: true };
+  return {
+    notifications,
+    total: notifications.length,
+    totalPages: 1,
+    loading,
+    error,
+  };
 }
